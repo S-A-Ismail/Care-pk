@@ -6,6 +6,27 @@
     {"value": "134", "label": "Student registrations", "detail": "CARE × Indus Hospital Blood Drive, August 2026"},
     {"value": "2",   "label": "Days of eye camp", "detail": "September 2023"}
   ],
+  "annualReport": {
+    "year": "2022-2023",
+    "source": "CARE Annual Report 2022-2023. Figures are reported by CARE and are not independently audited.",
+    "patientsByWard": [
+      {"label": "Medicine",    "value": 64},
+      {"label": "Paediatrics", "value": 28},
+      {"label": "Surgery",     "value": 18},
+      {"label": "Gynaecology", "value": 15}
+    ],
+    "fundsByWard": [
+      {"label": "Medicine",    "value": 185000},
+      {"label": "Paediatrics", "value": 170000},
+      {"label": "Surgery",     "value": 154000},
+      {"label": "Gynaecology", "value": 83000}
+    ],
+    "spendingByCategory": [
+      {"label": "Medicines",   "value": 317000},
+      {"label": "Procedures",  "value": 155000},
+      {"label": "Lab testing", "value": 120000}
+    ]
+  },
   "partners": [
     "Sohail Trust Hospital",
     "Medicare Cardiac & General Hospital",

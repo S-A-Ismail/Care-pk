@@ -50,6 +50,8 @@ care-pk/
 │   └── README.md             full details + the pre-launch TODO checklist
 │
 ├── docs/                 backend-architecture notes (from the earlier plan)
+├── google-apps-script/   Google Apps Script tools (student-body/: form that updates the
+│                         Student Body on the site, with photos + Sheet in Google Drive)
 ├── CLAUDE.md             project context
 ├── .mcp.json             code-graph MCP config
 └── README.md             this file

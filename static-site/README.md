@@ -95,6 +95,7 @@ All of these live in `assets/data/` and are read by `_generator/build.py`:
 | `documents.json` | Policy PDFs: title, version, status, pages, size, group, publish flag. |
 | `impact.json` | Reported figures, partner names and story milestones (Home, About, Impact). Only numbers traceable to a record. |
 | `board.json` | Board of Directors page and the Directors shown on About and Governance. Portraits are cropped by `process_media.py` from `photoSource`. `confirmed: false` = `noindex`, left out of the sitemap and site search. Add a fourth Director here. |
+| `student-body.json` | Student Body on About (`about.html#student-body`). **Normally updated through the upload form, not by hand:** see [`google-apps-script/student-body/README.md`](../google-apps-script/student-body/README.md). `feedUrl` is the live Google feed the page reads in the browser; `year`/`members` are the copy baked into the page. Refresh that copy with `python3 _generator/sync_student_body.py`. |
 
 Rebuild order (WSL):
 

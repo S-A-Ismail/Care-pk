@@ -9,7 +9,7 @@ window.CARE_SEARCH_INDEX = [
     "title": "About Us",
     "url": "about.html",
     "summary": "Our mission, story, leadership, governance and policies.",
-    "keywords": "mission vision values story leadership board directors advisory policies annual reports history milestones"
+    "keywords": "mission vision values story leadership board directors advisory policies annual reports history milestones student body council president vice president treasurer general secretary maryam zaidi hamid abrar ghansham nida rizwan"
   },
   {
     "title": "Care Programs",

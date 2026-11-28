@@ -1,0 +1,10 @@
+{
+  "feedUrl": "",
+  "year": "2025-2026",
+  "members": [
+    {"role": "President",         "name": "Maryam Zaidi", "photo": "assets/images/student-body/maryam-zaidi.webp", "photoFallback": null, "photoSource": "Mariam Zaidi.jpeg", "photoFocus": [0.48, 0.4], "photoConsent": "confirmed", "photoConsentNote": "Portrait supplied by Ismail on 29 Nov 2026 for this page"},
+    {"role": "Treasurer",         "name": "Hamid Abrar",  "photo": "assets/images/student-body/hamid-abrar.webp",  "photoFallback": null, "photoSource": "Hamid Abrar.jpeg",  "photoFocus": [0.49, 0.4], "photoConsent": "confirmed", "photoConsentNote": "Portrait supplied by Ismail on 29 Nov 2026 for this page"},
+    {"role": "Vice President",    "name": "Ghansham",     "photo": "assets/images/student-body/ghansham.webp",     "photoFallback": null, "photoSource": "Ghansham.jpeg",     "photoFocus": [0.49, 0.4], "photoConsent": "confirmed", "photoConsentNote": "Portrait supplied by Ismail on 29 Nov 2026 for this page"},
+    {"role": "General Secretary", "name": "Nida Rizwan",  "photo": "assets/images/student-body/nida-rizwan.webp",  "photoFallback": null, "photoSource": "Nida Rizwan.jpeg",  "photoFocus": [0.49, 0.4], "photoConsent": "confirmed", "photoConsentNote": "Portrait supplied by Ismail on 29 Nov 2026 for this page"}
+  ]
+}

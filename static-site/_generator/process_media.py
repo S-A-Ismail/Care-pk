@@ -8,7 +8,8 @@
 #          static-site/assets/videos/events/   (videos, copied as-is)
 #          ../../_held-media/                  (consent == "required"; OUTSIDE the repo)
 #          static-site/assets/data/media-outputs.json  (published outputs + sizes, read by build.py)
-#          static-site/assets/logo-192.png + favicon-48.png
+#          static-site/assets/images/board/ + images/student-body/ (portraits)
+#          static-site/assets/logo-512.png, logo-192.png + favicon-48.png
 #          docs/media-publication-checklist.md
 #
 #  Run (WSL):
@@ -211,7 +212,7 @@ def extract_frame(video, t):
 # ---- logo derivatives ---------------------------------------
 def logo_derivatives():
     logo = Image.open(LOGO).convert("RGBA")
-    for name, px in (("logo-192.png", 192), ("favicon-48.png", 48)):
+    for name, px in (("logo-512.png", 512), ("logo-192.png", 192), ("favicon-48.png", 48)):
         im = logo.copy()
         im.thumbnail((px * 4, px * 4), Image.LANCZOS)   # two-step downscale
         im.thumbnail((px, px), Image.LANCZOS)
@@ -232,10 +233,21 @@ def board_sources():
         return [m for m in json.load(f).get("members", []) if m.get("photoSource")]
 
 
+STUDENT_BODY_JSON = os.path.join(ROOT, "assets", "data", "student-body.json")
+
+
+def student_body_sources():
+    """Student Body members with a local source photo. Live-feed members (Drive URLs) have no photoSource."""
+    if not os.path.exists(STUDENT_BODY_JSON):
+        return []
+    with open(STUDENT_BODY_JSON, encoding="utf-8") as f:
+        return [m for m in json.load(f).get("members", []) if m.get("photoSource")]
+
+
 def board_portraits():
     """4:5 crop around the face, max 640x800, WebP, no EXIF, no watermark, never upscaled.
-    Only written when photoConsent is "confirmed"."""
-    for m in board_sources():
+    Only written when photoConsent is "confirmed". Covers the Board and the Student Body."""
+    for m in board_sources() + student_body_sources():
         out = os.path.join(ROOT, m["photo"])
         if m.get("photoConsent") != "confirmed":
             if os.path.exists(out):
