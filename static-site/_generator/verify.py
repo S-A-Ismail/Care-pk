@@ -123,6 +123,26 @@ if (has_noindex, in_sitemap, in_search) != expected:
 print("board page: %d names, confirmed=%s, noindex=%s, sitemap=%s, search=%s"
       % (len(names), board["confirmed"], has_noindex, in_sitemap, in_search))
 
+# ---- Student Body (About) ------------------------------------
+sb_path = os.path.join(ROOT, "assets", "data", "student-body.json")
+if os.path.exists(sb_path):
+    sb = json.load(open(sb_path, encoding="utf-8"))
+    ap = read(os.path.join(ROOT, "about.html"))
+    block = re.search(r'<div id="student-body".*?data-sb-grid>(.*?)</div></div>', ap, re.S)
+    if not block:
+        fail("about.html has no #student-body block")
+    else:
+        got = re.findall(r'class="name">([^<]+)<', block.group(1))
+        want = [m["name"] for m in sb["members"]]
+        if got != want:
+            fail("student body names %s != student-body.json %s" % (got, want))
+        if sb.get("year") and ("Student Body <span data-sb-year>" + sb["year"]) not in ap:
+            fail("about.html does not show Student Body year %s" % sb["year"])
+        has_js = "assets/js/student-body.js" in ap
+        if has_js != bool(sb.get("feedUrl")):
+            fail("student-body.js should load on about.html only when feedUrl is set")
+        print("student body: %s, %d names, live feed=%s" % (sb.get("year"), len(got), bool(sb.get("feedUrl"))))
+
 # ---- source originals ----------------------------------------
 if "--baseline" in sys.argv:
     base = sys.argv[sys.argv.index("--baseline") + 1]

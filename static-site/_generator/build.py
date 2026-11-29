@@ -31,7 +31,7 @@ IG_HANDLE = "@CARE_JMDC"
 # This is NOT the registered address — that is REG_ADDRESS below.
 ADDRESS = "Jinnah Medical &amp; Dental College, 22-23 Shaheed-e-Millat Road, Karachi-74000"
 FORMSPREE = "https://formspree.io/f/YOUR_FORM_ID"  # TODO: replace once account is set up
-VERSION = "16"  # bump to cache-bust styles.css / JS after a redesign
+VERSION = "21"  # bump to cache-bust styles.css / JS after a redesign
 
 # ---- Official identity (domain verification, e.g. Google for Nonprofits) ----
 SITE_URL = "https://carepk.org"
@@ -75,6 +75,10 @@ MEDIA = {m["id"]: m for m in load_json("media.json", [])}
 OUTPUTS = load_json("media-outputs.json", {})     # written by process_media.py (published media only)
 DOCS = load_json("documents.json", [])            # written by documents_meta.py
 BOARD = load_json("board.json", {"confirmed": False, "members": []})
+# Student Body: updated through the Google Apps Script form (google-apps-script/student-body/).
+# The browser fetches the live list from feedUrl; this JSON is the fallback baked into the page.
+# Refresh it with: python3 _generator/sync_student_body.py
+STUDENT_BODY = load_json("student-body.json", {"feedUrl": "", "year": "", "members": []})
 IMPACT = load_json("impact.json", {"figures": [], "partners": [], "milestones": []})  # reported figures, partners, milestones
 DOC_BY_STEM = {d["file"][:-4]: d for d in DOCS if d.get("publish", True)}
 DOC_GROUPS = ["Governance", "Programmes &amp; patients", "People &amp; conduct",
@@ -92,6 +96,12 @@ def logo_src(size=192):
     """Small logo derivative (process_media.py) if present, else the original."""
     name = "logo-192.png" if size > 48 else "favicon-48.png"
     return "assets/" + name if os.path.exists(os.path.join(ROOT, "assets", name)) else "assets/logo.png"
+
+
+def hero_logo_src():
+    """512px logo for the home hero (process_media.py) if present, else the 192px one."""
+    name = "logo-512.png" if os.path.exists(os.path.join(ROOT, "assets", "logo-512.png")) else "logo-192.png"
+    return "assets/" + name
 
 
 def esc(s):
@@ -112,6 +122,7 @@ NAV = [
         ("Our Story", "about.html#story"),
         ("Leadership", "about.html#leadership"),
         ("Board of Directors", BOARD_PAGE),
+        ("Student Body", "about.html#student-body"),
         ("Governance &amp; Partners", "about.html#governance"),
         ("Policies", "about.html#policies"),
         ("Annual Reports", "about.html#annual-reports"),
@@ -391,6 +402,8 @@ def scripts(filename=""):
         '<script src="assets/js/search.js?v=' + VERSION + '"></script>'
         '<script src="assets/js/main.js?v=' + VERSION + '"></script>'
     )
+    if filename == "about.html" and STUDENT_BODY.get("feedUrl"):
+        out += '\n<script defer src="assets/js/student-body.js?v=' + VERSION + '"></script>'
     if filename == "news-events.html":
         # Calendar assets load on this page only (vendored, no CDN at runtime).
         out += ('\n<script defer src="assets/vendor/fullcalendar/index.global.min.js?v=6.1.22"></script>'
@@ -592,6 +605,35 @@ def director_cards(compact=False):
     return '<div class="director-grid' + (' director-grid--compact' if compact else '') + '">' + out + '</div>'
 
 
+# ---- Student Body cards (assets/data/student-body.json) -------
+# Same markup as assets/js/student-body.js renders from the live feed; keep the two in step.
+def initials(name):
+    parts = name.split()
+    return (parts[0][0] + (parts[-1][0] if len(parts) > 1 else "")).upper() if parts else ""
+
+
+def student_body_section():
+    sb = STUDENT_BODY
+    if not sb.get("members"):
+        return '<!-- student-body.json has no members -->'
+    cards = ""
+    for m in sb["members"]:
+        name = esc(m["name"])
+        if m.get("photo"):
+            fb = (' data-fallback="' + esc(m["photoFallback"]) + '"') if m.get("photoFallback") else ''
+            visual = ('<div class="director-photo"><img src="' + esc(m["photo"]) + '"' + fb + ' alt="Portrait of ' + name + '" '
+                      'width="640" height="800" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>')
+        else:
+            visual = '<div class="director-photo director-photo--initials" aria-hidden="true">' + esc(initials(m["name"])) + '</div>'
+        cards += ('<article class="director-card">' + visual + '<div class="director-meta">'
+                  '<h4 class="name">' + name + '</h4><p class="role">' + esc(m.get("role") or "") + '</p></div></article>')
+    feed = (' data-feed="' + esc(sb["feedUrl"]) + '"') if sb.get("feedUrl") else ''
+    year = esc(sb.get("year"))
+    return ('<div id="student-body" class="student-body" data-student-body' + feed + '>'
+            '<h3>Student Body <span data-sb-year>' + year + '</span></h3>'
+            '<div class="director-grid director-grid--compact" data-sb-grid>' + cards + '</div></div>')
+
+
 # ---- Reported figures (assets/data/impact.json) --------------
 FIGURES_NOTE = ("These figures come from CARE&rsquo;s own activity records and have not been independently audited. "
                 "A registration is not the same as a confirmed donor or a unit of blood collected.")
@@ -622,6 +664,95 @@ def bar_rows(pairs):
                 '<span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:%d%%"></span></span>' % round(100.0 * n / top) +
                 '<span class="bar-count">%d</span></div>' % n)
     return '<div class="bar-list">' + out + '</div>'
+
+
+# ---- Annual report figures (assets/data/impact.json -> annualReport) ----
+AR = IMPACT.get("annualReport") or {}
+
+
+def rs(n):
+    return "Rs " + format(int(n), ",")
+
+
+def rs_figure(n):
+    """A rupee amount for a large figure tile: small "Rs" prefix, number on one line."""
+    return '<span class="figure-unit">Rs</span>' + format(int(n), ",")
+
+
+def ar_list(rows, money=False):
+    """Ranked single-hue bars: name, amount and share on one line, the bar underneath.
+    Bars are scaled to the largest row; the share is of the panel's total."""
+    total = sum(r["value"] for r in rows) or 1
+    top = max(r["value"] for r in rows) or 1
+    out = ""
+    for r in sorted(rows, key=lambda r: -r["value"]):
+        share = "%.1f%%" % (100.0 * r["value"] / total)
+        val = rs(r["value"]) if money else format(r["value"], ",")
+        out += ('<li class="ar-row"><span class="ar-label">' + esc(r["label"]) + '</span>'
+                '<span class="ar-value">' + val + '</span><span class="ar-share">' + share + '</span>'
+                '<span class="ar-track" aria-hidden="true"><span class="ar-fill" style="--w:%.1f%%"></span></span></li>'
+                % (100.0 * r["value"] / top))
+    return '<ul class="ar-list">' + out + '</ul>'
+
+
+def ar_panel(title, rows, total_html, money=False):
+    return ('<div class="ar-panel"><h3>' + title + '</h3>'
+            '<p class="ar-total">' + total_html + '</p>' + ar_list(rows, money) + '</div>')
+
+
+def ar_totals():
+    patients = sum(r["value"] for r in AR.get("patientsByWard", []))
+    spent = sum(r["value"] for r in AR.get("spendingByCategory", []))
+    medicines = next((r["value"] for r in AR.get("spendingByCategory", []) if r["label"] == "Medicines"), 0)
+    return patients, spent, medicines
+
+
+def annual_report_section():
+    """Impact page: the 2022-2023 annual report figures, redrawn."""
+    if not AR.get("patientsByWard"):
+        return ""
+    patients, spent, medicines = ar_totals()
+    year = esc(AR.get("year", ""))
+    tiles = [
+        (format(patients, ","), "Patients supported", "Across four hospital wards"),
+        (rs_figure(spent), "Spent on patient care", "Medicines, procedures and lab tests"),
+        ("%d%%" % round(100.0 * medicines / spent), "Went on medicines", rs(medicines) + " of " + rs(spent)),
+        (rs_figure(round(spent / patients)), "Average per patient", rs(spent) + " across " + str(patients) + " patients"),
+    ]
+    tiles_html = "".join('<div class="figure-card"><div class="figure-value">' + v + '</div>'
+                         '<div class="figure-label">' + l + '</div><div class="figure-detail">' + d + '</div></div>'
+                         for v, l, d in tiles)
+    return (
+        '<section id="annual-report" class="section bg-off-white"><div class="container">'
+        '<h2 class="section-title">Annual Report ' + year + '</h2>'
+        '<div class="figure-grid figure-grid--ar">' + tiles_html + '</div>'
+        '<div class="ar-grid">'
+        + ar_panel("Patients by ward", AR["patientsByWard"], '<strong>' + str(patients) + '</strong> patients in total')
+        + ar_panel("Funds allocated by ward", AR["fundsByWard"], '<strong>' + rs(sum(r["value"] for r in AR["fundsByWard"])) + '</strong> in total', money=True)
+        + ar_panel("How the money was spent", AR["spendingByCategory"], '<strong>' + rs(spent) + '</strong> in total', money=True) +
+        '</div>'
+        '<p class="figure-note">' + esc(AR.get("source", "")) + '</p>'
+        '</div></section>'
+    )
+
+
+def donate_spending_section():
+    """Donate page: where the money went, from the latest annual report."""
+    if not AR.get("spendingByCategory"):
+        return ""
+    patients, spent, _m = ar_totals()
+    return (
+        '<section id="where-it-went" class="section bg-off-white"><div class="container">'
+        '<div class="split"><div class="split-head"><h2 class="section-title">Where the Money Went in ' + esc(AR.get("year", "")) + '</h2></div>'
+        '<div class="split-body">'
+        '<div class="ar-panel ar-panel--wide">'
+        '<p class="ar-total"><strong>' + rs(spent) + '</strong> spent on care for <strong>' + str(patients) + '</strong> patients</p>'
+        + ar_list(AR["spendingByCategory"], money=True) +
+        '</div>'
+        '<p class="mt-3"><a class="text-link" href="impact.html#annual-report">See the full ' + esc(AR.get("year", "")) + ' annual report figures</a></p>'
+        '</div></div>'
+        '</div></section>'
+    )
 
 
 # ============================================================
@@ -667,14 +798,16 @@ def home():
 
     return (
         # 1. Hero
-        '<section class="hero"><div class="container"><div class="hero-inner">'
+        '<section class="hero"><div class="container hero-grid"><div class="hero-inner">'
         '<p class="eyebrow">' + BRAND_TAG + '</p>'
         '<h1>Healthcare Within Reach</h1>'
         '<p>CARE is a student-led non-profit in Karachi. We run free medical camps, blood drives and a Drug Bank for people who can&rsquo;t afford the care they need.</p>'
         '<div class="hero-cta">'
         '<a class="btn btn-primary" href="donate.html">' + icon("heart") + 'Donate Now</a>'
         '<a class="btn btn-outline-white" href="get-involved.html#volunteer">' + icon("users") + 'Join Our Mission</a>'
-        '</div></div></div></section>'
+        '</div></div>'
+        '<div class="hero-logo"><img src="' + hero_logo_src() + '" alt="CARE logo" width="512" height="512" fetchpriority="high"></div>'
+        '</div></section>'
 
         # 2. Impact snapshot teaser
         '<section class="stat-strip"><div class="container">'
@@ -685,7 +818,7 @@ def home():
 
         # 3. Why CARE Exists
         '<section class="section bg-white"><div class="container">'
-        '<div class="split"><div class="split-head"><h2 class="section-title">Why CARE Exists</h2><div class="red-divider"></div></div>'
+        '<div class="split"><div class="split-head"><h2 class="section-title">Why CARE Exists</h2></div>'
         '<div class="split-body prose">'
         '<p>Access to healthcare is influenced by more than the availability of hospitals and clinics. For many individuals and families, the cost of medicines, limited health awareness, and barriers to ongoing care can make treatment difficult to complete.</p>'
         '<p>CARE was established to help bridge these gaps by supporting access to essential medicines, promoting preventive health, and working alongside healthcare institutions and community partners to improve health outcomes.</p>'
@@ -700,7 +833,7 @@ def home():
         # 4. What We Do
         '<section class="section bg-off-white"><div class="container">'
         '<h2 class="section-title">What We Do</h2>'
-        '<p class="section-subtitle">The work, in six parts</p><div class="red-divider"></div>'
+        ''
         '<div class="grid grid-3">' + cards_html + '</div>'
         '<div class="center-btn"><a class="btn btn-primary" href="programs.html">Explore Our Programs</a></div>'
         '</div></section>'
@@ -708,7 +841,7 @@ def home():
         # 5. Our Impact matrix
         '<section class="section bg-white"><div class="container">'
         '<h2 class="section-title">Our Impact</h2>'
-        '<p class="section-subtitle">The numbers we have on record so far.</p><div class="red-divider"></div>'
+        ''
         + figure_grid() +
         '<p class="figure-note">' + FIGURES_NOTE + '</p>'
         '<div class="center-btn"><a class="btn btn-outline" href="impact.html">See Full Impact</a></div>'
@@ -717,7 +850,7 @@ def home():
         # 6. Patient Journey
         '<section class="section bg-off-white"><div class="container">'
         '<h2 class="section-title">The Patient Journey</h2>'
-        '<p class="section-subtitle">How support reaches a patient, step by step</p><div class="red-divider"></div>'
+        ''
         '<div class="flow">' + flow + '</div>'
         '<!-- TODO: photos pending from Adeena -->'
         + ph('<div class="grid grid-3 mt-4">'
@@ -730,15 +863,15 @@ def home():
         # 7. Partners
         '<section class="section bg-white"><div class="container">'
         '<h2 class="section-title">Our Partners</h2>'
-        '<p class="section-subtitle">Hospitals, welfare organisations and student societies CARE has worked with.</p><div class="red-divider"></div>'
+        ''
         '<ul class="partner-list">' + partner_html + '</ul>'
         '</div></section>'
 
         # 8. Transparency
         '<section class="section transparency"><div class="container">'
         '<h2 class="section-title" style="color:#fff">Transparency &amp; Accountability</h2>'
-        '<p class="section-subtitle" style="color:rgba(255,255,255,.7)">How CARE is registered, governed and funded.</p>'
-        '<div class="red-divider"></div>'
+        ''
+        ''
         '<div class="t-grid">' + t_html + '</div>'
         '</div></section>'
 
@@ -790,15 +923,15 @@ def about():
 
         # Mission & Vision
         '<section id="mission" class="section bg-off-white"><div class="container">'
-        '<h2 class="section-title">Mission &amp; Vision</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Mission &amp; Vision</h2>'
         '<div class="grid grid-3">' + mv_html + '</div>'
         '</div></section>'
 
         # Our Story + milestones
         '<section id="story" class="section bg-white"><div class="container split"><div class="split-head">'
         '<h2 class="section-title">Our Story</h2>'
-        '<p class="section-subtitle">From one seminar in 2022 to medical camps, blood drives and a Drug Bank.</p>'
-        '<div class="red-divider"></div>'
+        ''
+        ''
         '<div class="prose">'
         '<p>CARE started in 2022 as a student-led welfare effort at Jinnah Medical &amp; Dental College, known on campus as CARE by JMDC. The first event was a breast cancer awareness seminar that October. Since then the work has grown into medical camps, blood drives, a Drug Bank and training courses, run with hospitals and welfare organisations in Karachi.</p>'
         '<p><a href="governance.html#registration" style="color:var(--red);text-decoration:underline;text-underline-offset:3px">'
@@ -811,9 +944,10 @@ def about():
         # Leadership
         '<section id="leadership" class="section bg-off-white"><div class="container">'
         '<h2 class="section-title">Leadership</h2>'
-        '<p class="section-subtitle">The people who run CARE</p><div class="red-divider"></div>'
+        ''
         '<h3 style="margin-bottom:1.5rem">Board of Directors</h3>' + director_cards(compact=True) +
         '<div class="center-btn" style="margin-top:2rem"><a class="btn btn-outline" href="' + BOARD_PAGE + '">Meet the Board</a></div>'
+        + student_body_section()
         # Core Team / Advisory Board names are unconfirmed mock-up placeholders: kept here, not rendered.
         + ph('<h3 style="margin:3rem 0 1.5rem">Core Team</h3>' + team_grid(core) +
              '<h3 style="margin:3rem 0 1.5rem">Advisory Board</h3>' + team_grid(advisory) +
@@ -822,7 +956,7 @@ def about():
 
         # Governance & Partners
         '<section id="governance" class="section bg-white"><div class="container split"><div class="split-head">'
-        '<h2 class="section-title">Governance &amp; Partners</h2><div class="red-divider"></div></div><div class="split-body">'
+        '<h2 class="section-title">Governance &amp; Partners</h2></div><div class="split-body">'
         '<p style="color:var(--mid-gray);line-height:1.8">CARE is governed by its Board of Directors and works with hospitals, welfare organisations and student societies.</p>'
         '<div class="center-btn cta-actions"><a class="btn btn-outline" href="governance.html">View Governance</a>'
         '<a class="btn btn-outline" href="' + BOARD_PAGE + '">View Board of Directors</a></div>'
@@ -830,7 +964,7 @@ def about():
 
         # Policies
         '<section id="policies" class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Policies</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Policies</h2>'
         '<p style="color:var(--mid-gray);line-height:1.8">CARE&rsquo;s policy documents are available to view and download below.</p>'
         '<div class="cta-actions mt-3">'
         '<a class="btn btn-outline" href="privacy-policy.html">Privacy Policy</a>'
@@ -842,7 +976,7 @@ def about():
 
         # Annual Reports
         '<section id="annual-reports" class="section bg-white"><div class="container split"><div class="split-head">'
-        '<h2 class="section-title">Annual Reports</h2><div class="red-divider"></div></div><div class="split-body">'
+        '<h2 class="section-title">Annual Reports</h2></div><div class="split-body">'
         '<p style="color:var(--mid-gray);line-height:1.8">A review of CARE&rsquo;s activities from October 2022 to November 2026 has been prepared for the Board of Directors. The figures and the record of events from it are on the Impact and News &amp; Events pages.</p>'
         '<div class="cta-actions mt-3">'
         '<a class="btn btn-outline" href="impact.html">See the figures</a>'
@@ -948,21 +1082,22 @@ def impact():
         banner("Impact", "Impact") +
         '<section id="numbers" class="section bg-white"><div class="container">'
         '<h2 class="section-title">Our Impact in Numbers</h2>'
-        '<p class="section-subtitle">The numbers we have on record so far.</p><div class="red-divider"></div>'
+        ''
         + figure_grid() +
         '<p class="figure-note">' + FIGURES_NOTE + '</p>'
         '<div class="prose max-720 mt-4">'
         '<p>We only publish a number when we can trace it to a record. There is no overall total for patients, blood units or funds raised yet, because the older records are not complete enough to add up.</p>'
         '</div>'
         '</div></section>'
-        '<section id="areas" class="section bg-off-white"><div class="container">'
+        + annual_report_section() +
+        '<section id="areas" class="section bg-white"><div class="container">'
         '<h2 class="section-title">Where the Work Happens</h2>'
-        '<p class="section-subtitle">Six areas CARE has worked in since 2022</p><div class="red-divider"></div>'
+        ''
         '<div class="grid grid-3">' + areas_html + '</div>'
         '</div></section>'
-        '<section id="dashboard" class="section bg-white"><div class="container">'
+        '<section id="dashboard" class="section bg-off-white"><div class="container">'
         '<h2 class="section-title">Impact Dashboard</h2>'
-        '<p class="section-subtitle">Events on record, ' + span + ', counted from the events calendar</p><div class="red-divider"></div>'
+        ''
         '<div class="grid grid-2 dash-grid">'
         '<div class="dash-panel"><h3>By type</h3>' + bar_rows(by_type) + '</div>'
         '<div class="dash-panel"><h3>By year</h3>' + bar_rows(by_year) + '</div>'
@@ -992,7 +1127,7 @@ def get_involved():
             '<section id="' + pid + '" class="section ' + ('bg-white' if paths_index[pid] % 2 == 0 else 'bg-off-white') + '">'
             '<div class="container max-720">'
             '<h2 class="section-title">' + title + '</h2>'
-            '<p class="section-subtitle">' + desc + '</p><div class="red-divider"></div>'
+            ''
             '<form class="form" data-ajax action="' + FORMSPREE + '" method="POST">'
             '<!-- TODO: replace YOUR_FORM_ID with your Formspree form ID -->'
             '<input type="hidden" name="_subject" value="Get Involved: ' + title + '">'
@@ -1055,7 +1190,7 @@ def get_involved():
         banner("Get Involved", "Get Involved") +
         '<section class="section bg-white"><div class="container">'
         '<h2 class="section-title">Six Ways to Get Involved</h2>'
-        '<p class="section-subtitle">Pick the one that fits you or your organisation.</p><div class="red-divider"></div>'
+        ''
         + anchors +
         '<div class="grid grid-3">' + cards + '</div>'
         '</div></section>'
@@ -1117,13 +1252,14 @@ def donate():
            '</div>') +
         '</div>'
         '</div></section>'
+        + donate_spending_section() +
         # Trust statement
         '<section class="section--tight bg-dark"><div class="container max-720">'
         '<p style="color:rgba(255,255,255,.85);font-style:italic;font-size:1.05rem">Donations go to patient care and running costs. The figures we can stand behind are on the Impact page.</p>'
         '</div></section>'
         # Related policy documents (new block, below the existing content)
         '<section id="donation-policies" class="section bg-white"><div class="container max-720">'
-        '<h2 class="section-title">Fundraising &amp; Finance Documents</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Fundraising &amp; Finance Documents</h2>'
         + docs_block(["care-donations-and-fundraising-policy", "care-zakat-and-sadaqah-management-policy",
                       "care-financial-management-policy"]) +
         '</div></section>'
@@ -1244,33 +1380,33 @@ def news_events():
         '</div>'
         # Calendar (built by events-calendar.js)
         '<div class="tab-panel" data-panel="calendar">'
-        '<h2 class="section-title">Events Calendar</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Events Calendar</h2>'
         '<p class="calendar-legend"><span class="ev-key ev-key--upcoming" aria-hidden="true"></span>Upcoming'
         '<span class="ev-key ev-key--past" aria-hidden="true"></span>Past events are muted and labelled &ldquo;Past&rdquo;.</p>'
         '<div class="events-calendar" data-events-calendar></div>'
         '</div>'
         # Upcoming (filled by JS; empty state otherwise)
         '<div class="tab-panel" data-panel="upcoming">'
-        '<h2 class="section-title">Upcoming Events</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Upcoming Events</h2>'
         '<ul class="event-grid" data-events-upcoming></ul>'
         '<p class="events-empty" data-events-empty>No events announced right now. Follow '
         '<a href="' + IG + '" target="_blank" rel="noreferrer">' + IG_HANDLE + '</a> on Instagram for updates.</p>'
         '</div>'
         # Past — server-rendered list of ALL events (no-JS / SEO fallback); JS moves upcoming ones out.
         '<div class="tab-panel active" data-panel="past">'
-        '<h2 class="section-title" data-past-heading>Events</h2><div class="red-divider"></div>'
+        '<h2 class="section-title" data-past-heading>Events</h2>'
         '<div data-events-past>' + cards + '</div>'
         '</div>'
         # News
         + ph('<div class="tab-panel" data-panel="news">'
              '<h2 class="section-title">Latest News</h2>'
-             '<p class="section-subtitle">Updates across our programmes</p><div class="red-divider"></div>'
+             ''
              '<div class="grid grid-3">' + news_html + '</div></div>') +
         '</div></section>'
         # Photography note
         '<section id="photography" class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Photography at CARE Events</h2><div class="red-divider"></div>'
-        '<p class="section-subtitle" style="margin-bottom:1.5rem">Photos and videos are sometimes taken at CARE events. '
+        '<h2 class="section-title">Photography at CARE Events</h2>'
+        '<p style="color:var(--muted);line-height:1.8;margin-bottom:1.5rem">Photos and videos are sometimes taken at CARE events. '
         'If you would rather not appear in them, or would like a photo of you removed from this website, email '
         '<a class="text-link" href="mailto:' + EMAIL + '">' + EMAIL + '</a>.</p>'
         + docs_block(["care-photography-media-and-consent-policy"]) +
@@ -1286,12 +1422,12 @@ def resources():
         '<!-- TODO: Dearly Loved (CSR) programme content pending -->'
         + ph('<section id="dearly-loved" class="section bg-white"><div class="container">'
              '<h2 class="section-title">Dearly Loved (CSR)</h2>'
-             '<p class="section-subtitle">Our corporate social responsibility programme</p><div class="red-divider"></div>'
+             ''
              '<div class="max-720">' + note("Dearly Loved (CSR) programme content is pending.") + '</div>'
              '</div></section>') +
         ''
         '<section id="policies-reports" class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Policies &amp; Reports</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Policies &amp; Reports</h2>'
         '<p style="color:var(--mid-gray);line-height:1.8">Our policies and annual reports live on the About page.</p>'
         '<div class="cta-actions mt-3">'
         '<a class="btn btn-outline" href="about.html#policies">View Policies</a>'
@@ -1326,7 +1462,7 @@ def governance():
         banner("Governance", "Governance") +
         '<section class="section bg-white"><div class="container">'
         '<h2 class="section-title">Governance Structure</h2>'
-        '<p class="section-subtitle">How CARE is governed and held accountable</p><div class="red-divider"></div>'
+        ''
         '<section id="registration" class="max-720" aria-labelledby="registration-title">'
         '<h3 id="registration-title" style="margin-bottom:1.5rem">Legal Registration</h3>'
         + reg_dl +
@@ -1335,7 +1471,7 @@ def governance():
         '<div class="center-btn" style="margin-top:2rem"><a class="btn btn-outline" href="' + BOARD_PAGE + '">Meet the Board</a></div>'
         '</div></section>'
         '<section id="governance-documents" class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Governance Documents</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Governance Documents</h2>'
         + docs_block(["care-governance-policy",
                       "care-student-council-university-department-representatives-advisory-council-and-patron-governance-policy",
                       "care-financial-management-policy", "care-procurement-and-asset-management-policy"]) +
@@ -1366,7 +1502,7 @@ def faq():
     return (
         banner("FAQ", "FAQ") +
         '<section class="section bg-white"><div class="container">'
-        '<h2 class="section-title">Frequently Asked Questions</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Frequently Asked Questions</h2>'
         + acc +
         '</div></section>'
     )
@@ -1377,7 +1513,7 @@ def policy_page(title, crumb, intro, primary, related=()):
     return (
         banner(title, crumb) +
         '<section class="section bg-white"><div class="container split"><div class="split-head">'
-        '<h2 class="section-title">' + title + '</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">' + title + '</h2>'
         '<p class="mt-3" style="color:var(--mid-gray);line-height:1.8">' + intro + '</p></div>'
         '<div class="split-body docs-single">' + docs_block(primary, related) + '</div>'
         '</div></section>'
@@ -1400,7 +1536,7 @@ def board_of_directors():
         director_cards() +
         '</div></section>'
         '<section class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Related Documents</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Related Documents</h2>'
         + docs_block(["care-governance-policy"]) +
         '</div></section>'
     )
@@ -1422,11 +1558,12 @@ def contact():
         '<div><div style="font-weight:600">Phone</div><a href="' + PHONE_HREF + '" style="color:var(--mid-gray);font-size:.9rem">' + PHONE + '</a></div></div>'
         '<div style="display:flex;gap:1rem"><div class="card-icon" style="width:2.5rem;height:2.5rem;margin:0">' + icon("mail") + '</div>'
         '<div><div style="font-weight:600">Email</div><a href="mailto:' + EMAIL + '" style="color:var(--mid-gray);font-size:.9rem">' + EMAIL + '</a></div></div>'
+        '<div style="display:flex;gap:1rem"><div class="card-icon" style="width:2.5rem;height:2.5rem;margin:0">' + icon("facebook") + '</div>'
+        '<div><div style="font-weight:600">Facebook</div><a href="' + FB + '" target="_blank" rel="noreferrer" style="color:var(--mid-gray);font-size:.9rem">CARE on Facebook</a></div></div>'
+        '<div style="display:flex;gap:1rem"><div class="card-icon" style="width:2.5rem;height:2.5rem;margin:0">' + icon("instagram") + '</div>'
+        '<div><div style="font-weight:600">Instagram</div><a href="' + IG + '" target="_blank" rel="noreferrer" style="color:var(--mid-gray);font-size:.9rem">' + IG_HANDLE + '</a></div></div>'
         '</div>'
-        '<div class="footer-social mt-3" style="margin-top:2rem">'
-        '<a href="' + FB + '" target="_blank" rel="noreferrer" aria-label="Facebook" style="color:var(--mid-gray)">' + icon("facebook") + '</a>'
-        '<a href="' + IG + '" target="_blank" rel="noreferrer" aria-label="Instagram" style="color:var(--mid-gray)">' + icon("instagram") + '</a>'
-        '</div></div>'
+        '</div>'
         # Form
         '<div><h2 style="font-size:1.8rem;margin-bottom:1.5rem">Send Us a Message</h2>'
         '<form class="form" data-ajax action="' + FORMSPREE + '" method="POST">'
@@ -1444,7 +1581,7 @@ def contact():
         '</div></section>'
         # Complaints & whistleblowing document
         '<section id="complaints" class="section bg-off-white"><div class="container max-720">'
-        '<h2 class="section-title">Complaints &amp; Whistleblowing</h2><div class="red-divider"></div>'
+        '<h2 class="section-title">Complaints &amp; Whistleblowing</h2>'
         + docs_block(["care-complaints-and-whistleblowing-policy"]) +
         '<p class="mt-3">See also: <a class="text-link" href="safeguarding-policy.html">Safeguarding Policy</a></p>'
         '</div></section>'
@@ -1460,7 +1597,7 @@ def contact():
 # ============================================================
 PAGES = [
     ("index.html", "CARE | Healthcare Within Reach", "CARE is a student-led non-profit in Karachi running free medical camps, blood drives and a Drug Bank.", home, "medicines drug bank medical camps volunteers donate emergency"),
-    ("about.html", "About Us | CARE Pakistan", "Our mission, story, leadership, governance and policies.", about, "mission vision values story leadership board directors advisory policies annual reports history milestones"),
+    ("about.html", "About Us | CARE Pakistan", "Our mission, story, leadership, governance and policies.", about, "mission vision values story leadership board directors advisory policies annual reports history milestones student body council president vice president treasurer general secretary " + " ".join(m["name"] for m in STUDENT_BODY.get("members", [])).lower()),
     ("programs.html", "Care Programs | CARE Pakistan", "Drug Bank, medical camps, health awareness, community outreach, emergency support and volunteer initiatives.", programs, "drug bank medical camps health awareness community outreach emergency volunteer"),
     ("impact.html", "Impact | CARE Pakistan", "Our impact in numbers and the impact dashboard.", impact, "impact statistics figures patients eye camp cataract blood drive registrations camps dashboard"),
     ("get-involved.html", "Get Involved | CARE Pakistan", "Volunteer, partner, corporate, CSR, universities and funders.", get_involved, "volunteer partner corporate csr universities funders join"),

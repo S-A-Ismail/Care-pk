@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --red:#D32F2F; --red-dark:#B71C1C; --ink:#111111; --paper:#FAFAFA; --line:#e6e1dc; --muted:#6b6560; --tint:#fbeaea; --ok:#1b6e3a; --ok-tint:#e7f4ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:"Hanken Grotesk",system-ui,sans-serif; font-size:16px; line-height:1.5; }
+  header { background:var(--ink); color:#fff; border-bottom:3px solid var(--red); padding:1.5rem 1rem; }
+  header .wrap, main { max-width:46rem; margin:0 auto; }
+  .eyebrow { text-transform:uppercase; letter-spacing:.22em; font-size:.72rem; font-weight:700; color:var(--red); }
+  h1 { font-family:Fraunces,Georgia,serif; font-weight:600; font-size:clamp(1.6rem,4.5vw,2.2rem); margin:.35rem 0 0; letter-spacing:-.02em; }
+  header p { margin:.5rem 0 0; color:#cfcac5; font-size:.95rem; }
+  main { padding:1.5rem 1rem 4rem; }
+  fieldset { border:1px solid var(--line); background:#fff; border-radius:6px; padding:1.25rem; margin:0 0 1.25rem; }
+  legend { font-weight:700; padding:0 .4rem; }
+  label { display:block; font-weight:600; font-size:.9rem; margin-bottom:.35rem; }
+  .hint { color:var(--muted); font-size:.85rem; font-weight:400; }
+  input[type=text], input[type=password] { width:100%; padding:.7rem .8rem; border:1px solid var(--line); border-radius:4px; font:inherit; background:#fff; }
+  input:focus { outline:none; border-color:var(--red); box-shadow:0 0 0 4px var(--tint); }
+  .row { display:grid; gap:1rem; }
+  @media (min-width:600px) { .row-2 { grid-template-columns:1fr 1fr; } }
+  .leader { display:grid; grid-template-columns:6.5rem 1fr; gap:1rem; align-items:start; padding:1rem 0; border-top:1px solid var(--line); }
+  .leader:first-of-type { border-top:0; padding-top:0; }
+  .photo { position:relative; width:6.5rem; aspect-ratio:4/5; border-radius:4px; background:var(--tint); overflow:hidden; display:flex; align-items:center; justify-content:center; color:var(--red-dark); font-family:Fraunces,serif; font-size:1.6rem; cursor:pointer; }
+  .photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .photo::after { content:""; position:absolute; left:0; bottom:0; width:2rem; height:3px; background:var(--red); }
+  .role { font-size:.72rem; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin-bottom:.35rem; }
+  .file-btn { display:inline-block; margin-top:.6rem; font-size:.85rem; font-weight:600; color:var(--red-dark); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .file-btn input { display:none; }
+  .photo-note { font-size:.8rem; color:var(--muted); margin-top:.25rem; min-height:1.1em; }
+  .check { display:flex; gap:.6rem; align-items:flex-start; font-weight:500; }
+  .check input { margin-top:.3rem; accent-color:var(--red); width:1.05rem; height:1.05rem; flex-shrink:0; }
+  button { background:var(--red); color:#fff; border:0; border-radius:4px; padding:.9rem 1.6rem; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 8px 20px -10px rgba(211,47,47,.7); }
+  button:hover { background:var(--red-dark); }
+  button[disabled] { opacity:.6; cursor:wait; }
+  .status { margin-top:1rem; padding:.9rem 1rem; border-radius:4px; display:none; }
+  .status.show { display:block; }
+  .status.error { background:var(--tint); color:var(--red-dark); border:1px solid rgba(211,47,47,.4); }
+  .status.ok { background:var(--ok-tint); color:var(--ok); border:1px solid rgba(27,110,58,.35); }
+  .status a { color:inherit; font-weight:700; }
+  .prefill { font-size:.85rem; color:var(--muted); margin-top:.5rem; min-height:1.2em; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">CARE website</div>
+  <h1>Update the Student Body</h1>
+  <p>Enter the year and the four student leaders. Their names and photos go on the About page of carepk.org within a few minutes, and are saved to CARE&rsquo;s Google Drive.</p>
+</div></header>
+
+<main>
+<form id="f" novalidate>
+  <fieldset>
+    <legend>Year and your details</legend>
+    <div class="row row-2">
+      <div>
+        <label for="year">Year <span class="hint">for a new Student Body, enter the next year</span></label>
+        <input type="text" id="year" required value="<?= suggestedYear ?>" inputmode="numeric" autocomplete="off">
+        <div class="prefill" id="prefill"></div>
+      </div>
+      <div>
+        <label for="by">Your name</label>
+        <input type="text" id="by" required autocomplete="name">
+      </div>
+    </div>
+    <div style="margin-top:1rem">
+      <label for="pass">Upload passcode <span class="hint">from the CARE admin</span></label>
+      <input type="password" id="pass" required autocomplete="off">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Student leaders</legend>
+    <div id="leaders"></div>
+    <p class="hint" style="margin:.75rem 0 0">Use a clear, recent head-and-shoulders photo (JPG or PNG). It is resized before upload. If you leave a photo empty for a year that already has one, the existing photo is kept.</p>
+  </fieldset>
+
+  <fieldset>
+    <label class="check"><input type="checkbox" id="consent">
+      <span>Everyone pictured has agreed to their name and photo being shown on the CARE website.</span></label>
+  </fieldset>
+
+  <button type="submit" id="go">Update the website</button>
+  <div class="status" id="status" role="status"></div>
+</form>
+</main>
+
+<script>
+  var ROLES = <?!= JSON.stringify(roles) ?>;
+  var MAX_EDGE = 1200;
+  var photos = {};         // index -> {data, mimeType}
+  var autoFilled = {};     // index -> name we pre-filled (so typing isn't overwritten)
+
+  var leadersEl = document.getElementById('leaders');
+  ROLES.forEach(function (role, i) {
+    var div = document.createElement('div');
+    div.className = 'leader';
+    div.innerHTML =
+      '<label class="photo" id="ph' + i + '" for="file' + i + '" title="Choose photo">+</label>' +
+      '<div><div class="role">' + role + '</div>' +
+      '<label for="name' + i + '" style="position:absolute;left:-9999px">' + role + ' name</label>' +
+      '<input type="text" id="name' + i + '" placeholder="Full name" autocomplete="off">' +
+      '<label class="file-btn">Choose photo<input type="file" id="file' + i + '" accept="image/jpeg,image/png,image/webp"></label>' +
+      '<div class="photo-note" id="note' + i + '"></div></div>';
+    leadersEl.appendChild(div);
+    document.getElementById('file' + i).addEventListener('change', function (e) { pick(i, e.target.files[0]); });
+  });
+
+  function pick(i, file) {
+    var note = document.getElementById('note' + i);
+    if (!file) return;
+    note.textContent = 'Preparing photo...';
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var s = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s);
+      c.height = Math.round(img.naturalHeight * s);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // flatten transparent PNGs
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      var dataUrl = c.toDataURL('image/jpeg', 0.86);
+      photos[i] = { data: dataUrl.split(',')[1], mimeType: 'image/jpeg' };
+      document.getElementById('ph' + i).innerHTML = '<img alt="" src="' + dataUrl + '">';
+      note.textContent = 'New photo: ' + c.width + ' x ' + c.height + 'px';
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = function () {
+      note.textContent = 'This file could not be read. Please use a JPG or PNG photo.';
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  // Pre-fill names and current photos when the year already exists.
+  var yearEl = document.getElementById('year');
+  var prefillEl = document.getElementById('prefill');
+  function loadYear() {
+    var y = yearEl.value.trim();
+    if (!/^\d{4}\s*[-\/]\s*\d{2,4}$/.test(y)) { prefillEl.textContent = ''; return; }
+    google.script.run.withSuccessHandler(function (g) {
+      if (!g) { prefillEl.textContent = 'New year: nothing on the website for ' + y + ' yet.'; return; }
+      prefillEl.textContent = 'This year is already on the website. Names are filled in; change what you need.';
+      ROLES.forEach(function (role, i) {
+        var m = g.members.filter(function (x) { return x.role === role; })[0];
+        if (!m) return;
+        var input = document.getElementById('name' + i);
+        if (!input.value || input.value === autoFilled[i]) { input.value = m.name; autoFilled[i] = m.name; }
+        if (!photos[i] && m.photo) {
+          document.getElementById('ph' + i).innerHTML = '<img alt="" referrerpolicy="no-referrer" src="' + m.photo + '">';
+          document.getElementById('note' + i).textContent = 'Current photo (kept unless you choose a new one)';
+        }
+      });
+    }).getYear(y);
+  }
+  yearEl.addEventListener('change', loadYear);
+  loadYear();
+
+  var statusEl = document.getElementById('status');
+  function show(kind, html) { statusEl.className = 'status show ' + kind; statusEl.innerHTML = html; }
+
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var payload = {
+      passcode: document.getElementById('pass').value,
+      year: yearEl.value,
+      submittedBy: document.getElementById('by').value,
+      consent: document.getElementById('consent').checked,
+      members: ROLES.map(function (role, i) {
+        return { role: role, name: document.getElementById('name' + i).value, photo: photos[i] || null };
+      })
+    };
+    var missing = payload.members.filter(function (m) { return !m.name.trim(); }).map(function (m) { return m.role; });
+    if (!payload.submittedBy.trim()) return show('error', 'Please enter your name.');
+    if (!payload.passcode) return show('error', 'Please enter the upload passcode.');
+    if (missing.length) return show('error', 'Please enter a name for: ' + missing.join(', ') + '.');
+    if (!payload.consent) return show('error', 'Please tick the photo consent box.');
+
+    var btn = document.getElementById('go');
+    btn.disabled = true; btn.textContent = 'Uploading...';
+    show('ok', 'Uploading photos and updating the website. This can take up to a minute.');
+    google.script.run
+      .withSuccessHandler(function (r) {
+        btn.disabled = false; btn.textContent = 'Update the website';
+        var w = r.warnings && r.warnings.length ? '<br><br><strong>Warnings:</strong><br>' + r.warnings.join('<br>') : '';
+        show(r.warnings && r.warnings.length ? 'error' : 'ok',
+          'Done. The Student Body for <strong>' + r.year + '</strong> is saved and will show on carepk.org within a few minutes.' +
+          ' <a href="' + r.folderUrl + '" target="_blank" rel="noopener">Photos in Drive</a> &middot; ' +
+          '<a href="' + r.sheetUrl + '" target="_blank" rel="noopener">Sheet</a>' + w);
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false; btn.textContent = 'Update the website';
+        show('error', (err && err.message ? err.message : String(err)).replace(/^Exception:\s*/, ''));
+      })
+      .submitStudentBody(payload);
+  });
+</script>
+</body>
+</html>
