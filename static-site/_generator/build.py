@@ -21,8 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # -> static-
 DATA_DIR = os.path.join(ROOT, "assets", "data")
 
 # ---- Site config -------------------------------------------
-PHONE = "+92 332 3610790"
-PHONE_HREF = "tel:+923323610790"
+PHONE = "+92 320 9250609"
+PHONE_HREF = "tel:+923209250609"
 EMAIL = "info@carepk.org"
 FB = "https://www.facebook.com/profile.php?id=100084957522371"
 IG = "https://www.instagram.com/care_jmdc/"
