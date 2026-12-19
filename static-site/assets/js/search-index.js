@@ -32,8 +32,8 @@ window.CARE_SEARCH_INDEX = [
   {
     "title": "Donate",
     "url": "donate.html",
-    "summary": "Bank details and other ways to donate to CARE.",
-    "keywords": "donate bank meezan iban jazzcash easypaisa zakat give"
+    "summary": "Donate to CARE in cash at our campus. Online donations coming soon.",
+    "keywords": "donate cash campus receipt zakat give online"
   },
   {
     "title": "News & Events",

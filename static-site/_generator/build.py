@@ -1225,57 +1225,27 @@ def get_involved():
 
 
 def donate():
-    # Bank details are placeholders pending real account information.
-    bank_labels = ["Account Title", "Account No", "Bank Name", "Branch Name", "Branch Code", "IBAN"]
-    bank_html = "<!-- TODO: bank details pending — empty placeholders for now -->"
-    for k in bank_labels:
-        bank_html += ('<div class="bank-row"><span class="k">' + k + '</span>'
-                      '<span class="v" style="color:var(--muted);font-weight:400">To be provided</span></div>')
-
-    ways = [
-        ("In-Person Donation", "Visit our office and contribute directly. Our team will issue an official receipt."),
-        ("JazzCash / EasyPaisa", "Mobile wallet transfers accepted. Send to 0332 3610790 with reference &lsquo;CARE&rsquo;."),
-        ("Standing Collection", "We can collect donations from your home or office. Contact us to arrange."),
-    ]
-    ways_html = ""
-    for t, d in ways:
-        ways_html += ('<div class="donate-way"><div><div class="w-title">' + t + '</div>'
-                      '<div class="w-desc">' + d + '</div></div></div>')
-
-    amounts = [1000, 2500, 5000, 10000, 25000]
-    amt_btns = "".join('<button type="button" class="amount-btn">PKR ' + format(a, ",") + '</button>' for a in amounts)
-    amt_btns += '<button type="button" class="amount-btn">Custom</button>'
-
+    # Cash at the campus is the only donation method for now. Bank transfer,
+    # mobile wallets (JazzCash / EasyPaisa) and home collection were removed;
+    # online donations are announced as coming soon.
     return (
         banner("Donate", "Donate") +
         '<section class="section bg-white"><div class="container grid grid-2">'
-        # Bank details
-        '<div><div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem">' + icon("bank", "") +
-        '<h2 style="font-size:1.6rem">Bank Details</h2></div>'
-        + (
-            # Real account details are not available yet: the empty rows stay in code only.
-            '<p style="color:var(--mid-gray);font-size:.9rem;margin-bottom:1.5rem">Transfer directly to our account. Donations go to patient care and running costs.</p>'
-            '<div data-bank>' + bank_html + '</div>'
-            '<p class="mt-2">' + todo("bank details pending confirmation") + '</p>'
-            '<button class="btn btn-primary mt-3" data-download-bank>' + icon("download") + 'Download Bank Details</button>'
-            if SHOW_PLACEHOLDERS else
-            '<!-- TODO: bank details pending; placeholder rows hidden -->'
-            '<p style="color:var(--mid-gray);line-height:1.8;margin-bottom:1.25rem;max-width:34rem">For a bank transfer, call or email us and we will share the account details. Donations go to patient care and running costs.</p>'
-            '<div class="cta-actions">'
-            '<a class="btn btn-primary" href="' + PHONE_HREF + '">' + icon("phone") + PHONE + '</a>'
-            '<a class="btn btn-outline" href="mailto:' + EMAIL + '">' + icon("mail") + EMAIL + '</a>'
-            '</div>'
-        ) +
-        '</div>'
-        # Other ways + amounts
+        # How to donate: cash at campus
         '<div><div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem">' + icon("dollar") +
-        '<h2 style="font-size:1.6rem">Other Ways to Donate</h2></div>'
-        + ways_html +
-        ph('<div class="amount-box mt-3" data-amounts>'
-           '<div style="color:var(--primary);font-weight:600;margin-bottom:.5rem">Online Payment: Coming Soon</div>'
-           '<div style="color:var(--mid-gray);font-size:.9rem">Online donations by card and mobile wallet are not available yet.</div>'
-           '<div class="amount-grid">' + amt_btns + '</div>'
-           '</div>') +
+        '<h2 style="font-size:1.6rem">Donate in Cash at Our Campus</h2></div>'
+        '<p style="color:var(--mid-gray);line-height:1.8;margin-bottom:1rem;max-width:34rem">For now, we accept donations <strong>in cash only</strong>, in person at our campus. Our team will issue an official receipt. Donations go to patient care and running costs.</p>'
+        '<p style="display:flex;gap:.5rem;align-items:flex-start;line-height:1.7;margin-bottom:1.25rem;max-width:34rem">' + icon("pin") + '<span>' + ADDRESS + '</span></p>'
+        '<div class="cta-actions">'
+        '<a class="btn btn-primary" href="' + PHONE_HREF + '">' + icon("phone") + PHONE + '</a>'
+        '<a class="btn btn-outline" href="mailto:' + EMAIL + '">' + icon("mail") + EMAIL + '</a>'
+        '</div>'
+        '</div>'
+        # Online donations: coming soon
+        '<div><div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem">' + icon("clock") +
+        '<h2 style="font-size:1.6rem">Online Donations</h2></div>'
+        '<div class="donate-way"><div><div class="w-title">Coming Soon</div>'
+        '<div class="w-desc">Online donations will be introduced soon. Until then, please donate in cash at our campus.</div></div></div>'
         '</div>'
         '</div></section>'
         + donate_spending_section() +
@@ -1510,7 +1480,7 @@ def faq():
         ("Where does my money go?",
          'Donations support CARE&rsquo;s programmes: essential medicines and the Drug Bank, medical camps, patient support and community outreach. ' + todo("CARE team to confirm the exact allocation breakdown.")),
         ("How secure is it?",
-         'You can donate by direct bank transfer to CARE&rsquo;s own account. Donations go to patient care and running costs. ' + todo("confirm security / receipting details.")),
+         'For now, donations are accepted in cash only, in person at our campus, and our team issues an official receipt. Online donations will be introduced soon.'),
         ("How many people does it reach?",
          'The numbers we can trace to a record are on the Impact page. For example, 180 patients were served at the 2023 Free Eye Camp and 134 students registered for the August 2026 blood drive. There is no overall total yet, because the older records are not complete enough to add up.'),
         ("[TODO] Confirm the intended 4th FAQ topic",
@@ -1627,7 +1597,7 @@ PAGES = [
     ("programs.html", "Care Programs | CARE Pakistan", "Drug Bank, medical camps, health awareness, community outreach, emergency support and volunteer initiatives.", programs, "drug bank medical camps health awareness community outreach emergency volunteer"),
     ("impact.html", "Impact | CARE Pakistan", "Our impact in numbers and the impact dashboard.", impact, "impact statistics figures patients eye camp cataract blood drive registrations camps dashboard"),
     ("get-involved.html", "Get Involved | CARE Pakistan", "Volunteer, partner, corporate, CSR, universities and funders.", get_involved, "volunteer partner corporate csr universities funders join"),
-    ("donate.html", "Donate | CARE Pakistan", "Bank details and other ways to donate to CARE.", donate, "donate bank meezan iban jazzcash easypaisa zakat give"),
+    ("donate.html", "Donate | CARE Pakistan", "Donate to CARE in cash at our campus. Online donations coming soon.", donate, "donate cash campus receipt zakat give online"),
     ("news-events.html", "News & Events | CARE Pakistan", "Upcoming and past events, plus the latest news.", news_events, "news events workshops medical camp blood donation past latest"),
     ("resources.html", "Resources | CARE Pakistan", "Dearly Loved (CSR) and links to policies and reports.", resources, "resources dearly loved csr policies reports"),
     ("governance.html", "Governance | CARE Pakistan", "CARE legal registration, Board of Directors and governance documents.", governance, "governance board directors registration accountability secp"),
