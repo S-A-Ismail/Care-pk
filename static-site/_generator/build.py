@@ -31,9 +31,6 @@ IG_HANDLE = "@CARE_JMDC"
 # This is NOT the registered address — that is REG_ADDRESS below.
 ADDRESS = "Jinnah Medical &amp; Dental College, 22-23 Shaheed-e-Millat Road, Karachi-74000"
 FORMSPREE = "https://formspree.io/f/YOUR_FORM_ID"  # TODO: replace once account is set up
-# Google Analytics 4 measurement ID ("G-XXXXXXXXXX", from GA Admin > Data streams).
-# Leave empty to ship no analytics code at all.
-GA_MEASUREMENT_ID = ""
 VERSION = "21"  # bump to cache-bust styles.css / JS after a redesign
 
 # ---- Official identity (domain verification, e.g. Google for Nonprofits) ----
@@ -252,34 +249,11 @@ def org_jsonld():
     return '<script type="application/ld+json">\n' + body + '\n</script>'
 
 
-def ga_snippet():
-    # GA4 tag. Skipped on localhost / file:// so local previews don't pollute the data.
-    if not GA_MEASUREMENT_ID:
-        return ""
-    gid = GA_MEASUREMENT_ID
-    return (
-        '<script>\n'
-        '(function () {\n'
-        'if (location.protocol !== "file:" && !/^(localhost|127\\.|0\\.0\\.0\\.0|\\[::1\\])/.test(location.hostname)) {\n'
-        '  var s = document.createElement("script"); s.async = true;\n'
-        '  s.src = "https://www.googletagmanager.com/gtag/js?id=' + gid + '";\n'
-        '  document.head.appendChild(s);\n'
-        '  window.dataLayer = window.dataLayer || [];\n'
-        '  window.gtag = function () { dataLayer.push(arguments); };\n'
-        '  gtag("js", new Date());\n'
-        '  gtag("config", "' + gid + '");\n'
-        '}\n'
-        '})();\n'
-        '</script>\n'
-    )
-
-
 def head(title, description, filename):
     url = page_url(filename)
     return (
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        + ga_snippet() +
         '<title>' + title + '</title>\n'
         '<meta name="description" content="' + description + '">\n'
         '<link rel="canonical" href="' + url + '">\n'
